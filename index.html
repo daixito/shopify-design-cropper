@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpookPad design cropper</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Syne:wght@800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/sp-design-cropper.css">
+  <style>
+    :root {
+      --sp-color-surface: #16161a;
+      --sp-color-text: #f5f5f0;
+      --sp-color-muted: #9a9a94;
+      --sp-color-lime: #e3fc02;
+      --sp-color-ink: #0a0a0c;
+      --sp-radius: 18px;
+      --sp-radius-pill: 999px;
+      --font-heading-family: 'Syne', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Manrope', system-ui, sans-serif;
+      background: #0a0a0c;
+      color: #f5f5f0;
+    }
+    .demo {
+      width: min(760px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 48px 0 72px;
+    }
+    .demo__kicker {
+      margin: 0 0 8px;
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #e3fc02;
+      font-weight: 700;
+    }
+    .demo__title {
+      margin: 0;
+      font-family: var(--font-heading-family);
+      font-weight: 800;
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+    }
+    .demo__lead {
+      margin: 16px 0 0;
+      max-width: 56ch;
+      font-size: 1rem;
+      line-height: 1.6;
+      color: #9a9a94;
+    }
+    .demo__lead a { color: #e3fc02; }
+    .demo__panel {
+      margin-top: 32px;
+      padding: 24px;
+      background: #16161a;
+      border: 1px solid rgba(245, 245, 240, 0.12);
+      border-radius: 18px;
+    }
+    .demo__sizes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 8px;
+      padding: 0;
+      border: 0;
+    }
+    .demo__sizes legend {
+      width: 100%;
+      margin: 0 0 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .demo__sizes label {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 245, 240, 0.25);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .demo__sizes input { position: absolute; opacity: 0; pointer-events: none; }
+    .demo__sizes input:checked + span,
+    .demo__sizes label:has(input:checked) {
+      background: #e3fc02;
+      color: #0a0a0c;
+      border-color: #e3fc02;
+    }
+    .demo__sample {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      margin: 4px 0 8px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid #e3fc02;
+      background: transparent;
+      color: #e3fc02;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .demo__sample:hover, .demo__sample:focus-visible {
+      background: #e3fc02;
+      color: #0a0a0c;
+      outline: none;
+    }
+    .demo__foot {
+      margin: 36px 0 0;
+      font-size: 0.85rem;
+      color: #9a9a94;
+    }
+    .demo__foot a { color: inherit; }
+    #add { display: none; }
+  </style>
+</head>
+<body>
+  <main class="demo">
+    <p class="demo__kicker">Shopify crop tool</p>
+    <h1 class="demo__title">Recortador de diseño</h1>
+    <p class="demo__lead">
+      Sube una imagen o usa la de ejemplo, elige la talla y encuádrala en la alfombrilla.
+      En la tienda, el JPEG recortado se adjunta al pedido.
+      Esto es una demo local, sin carrito.
+      El recortador está en
+      <a href="https://spookpads.com/products/spookpad-personalizado">la SpookPad Personalizada</a>.
+    </p>
+
+    <div class="demo__panel">
+      <form id="pf">
+        <fieldset class="product-form__input demo__sizes">
+          <legend>Talla de la alfombrilla</legend>
+          <label><input type="radio" name="Tam" id="r2" value="L (90 x 40 cm)" checked> 90 × 40 cm</label>
+          <label><input type="radio" name="Tam" id="r3" value="XL (120 x 60 cm)"> 120 × 60 cm</label>
+        </fieldset>
+        <input type="hidden" name="id" value="2">
+        <button type="submit" id="add">Añadir</button>
+      </form>
+
+      <button type="button" class="demo__sample" id="use-sample">Usar imagen de ejemplo</button>
+
+      <div class="sp-upload" data-sp-upload data-form-id="pf" data-max-mb="20" data-keep-original="true" data-variant-ids="[1,2,3]" data-variant-titles="[&quot;M (45 x 49 cm)&quot;,&quot;L (90 x 40 cm)&quot;,&quot;XL (120 x 60 cm)&quot;]">
+        <p class="sp-upload__title">Sube el diseño de tu alfombrilla</p>
+        <p class="sp-upload__hint" data-sp-upload-hint></p>
+        <label class="sp-upload__drop" for="up1" data-sp-upload-drop>
+          <input id="up1" class="sp-upload__input visually-hidden" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" data-sp-upload-picker>
+          <span class="sp-upload__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m0 0 4 4m-4-4L8 8"></path><path d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"></path></svg></span>
+          <span class="sp-upload__drop-text"><span data-sp-upload-cta>Arrastra tu imagen aquí o <em>elige un archivo</em></span></span>
+          <span class="sp-upload__formats">PNG, JPG o WEBP · después la recortas a la medida de tu alfombrilla</span>
+        </label>
+        <input class="visually-hidden" type="file" name="properties[Diseño]" form="pf" tabindex="-1" aria-hidden="true" data-sp-upload-input>
+        <input class="visually-hidden" type="file" name="properties[Imagen original]" form="pf" tabindex="-1" aria-hidden="true" data-sp-upload-original>
+        <div class="sp-upload__preview" data-sp-upload-preview hidden>
+          <div class="sp-upload__pad" data-sp-upload-pad><img alt="Vista previa del recorte en la alfombrilla" data-sp-upload-img></div>
+          <p class="sp-upload__file" data-sp-upload-filename></p>
+          <div class="sp-upload__actions">
+            <button type="button" class="sp-upload__recrop" data-sp-upload-recrop>Ajustar recorte</button>
+            <button type="button" class="sp-upload__change" data-sp-upload-change>Cambiar imagen</button>
+          </div>
+        </div>
+        <p class="sp-upload__note" data-sp-upload-note role="status" hidden></p>
+        <p class="sp-upload__error" data-sp-upload-error role="alert" hidden></p>
+        <p class="sp-upload__tip">La imagen de ejemplo es un diseño generado para esta demo, no el archivo de un cliente.</p>
+      </div>
+    </div>
+
+    <p class="demo__foot">Built for <a href="https://spookpads.com">SpookPads (spookpads.com)</a>.</p>
+  </main>
+
+  <script src="assets/sp-design-cropper.js"></script>
+  <script>
+  (function() {
+    var root = document.querySelector('[data-sp-upload][data-form-id="pf"]');
+    if (!root || root.dataset.spBound) return;
+    root.dataset.spBound = '1';
+    var picker = root.querySelector('[data-sp-upload-picker]');
+    var input = root.querySelector('[data-sp-upload-input]');
+    var origInput = root.querySelector('[data-sp-upload-original]');
+    var drop = root.querySelector('[data-sp-upload-drop]');
+    var preview = root.querySelector('[data-sp-upload-preview]');
+    var pad = root.querySelector('[data-sp-upload-pad]');
+    var img = root.querySelector('[data-sp-upload-img]');
+    var hint = root.querySelector('[data-sp-upload-hint]');
+    var errEl = root.querySelector('[data-sp-upload-error]');
+    var noteEl = root.querySelector('[data-sp-upload-note]');
+    var nameEl = root.querySelector('[data-sp-upload-filename]');
+    var changeBtn = root.querySelector('[data-sp-upload-change]');
+    var recropBtn = root.querySelector('[data-sp-upload-recrop]');
+    var maxMb = parseFloat(root.getAttribute('data-max-mb')) || 20;
+    var maxBytes = maxMb * 1024 * 1024;
+    var maxSourceBytes = 80 * 1024 * 1024;
+    var allowed = ['image/png', 'image/jpeg', 'image/webp'];
+    var allowedExt = ['png', 'jpg', 'jpeg', 'webp'];
+    var formId = root.getAttribute('data-form-id');
+    var variantTitles = {};
+    try { var vIds = JSON.parse(root.getAttribute('data-variant-ids') || '[]'); var vTitles = JSON.parse(root.getAttribute('data-variant-titles') || '[]'); vIds.forEach(function(id, i) { variantTitles[String(id)] = vTitles[i]; }); } catch (e) {}
+    var state = { original: null, img: null, srcUrl: null, view: null, cropped: null, cropUrl: null, cropKey: null, cropInfo: null };
+
+    function sizeFromLabel(label) {
+      if (!label) return null;
+      var m = String(label).match(/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i);
+      if (!m) return null;
+      return { w: parseFloat(m[1].replace(',', '.')), h: parseFloat(m[2].replace(',', '.')) };
+    }
+    function selectedSize() {
+      var labels = [];
+      var form = document.getElementById(formId);
+      var idInput = form && form.querySelector('[name="id"]');
+      if (idInput && variantTitles[idInput.value]) labels.push(variantTitles[idInput.value]);
+      document.querySelectorAll('.product-form__input input[type="radio"]:checked').forEach(function(el) {
+        var lab = document.querySelector('label[for="' + el.id + '"]');
+        labels.push(el.value || (lab ? lab.textContent : ''));
+      });
+      var size = null;
+      labels.forEach(function(t) { var s = sizeFromLabel(t); if (s) size = s; });
+      return size || { w: 90, h: 40 };
+    }
+    function keyOf(s) { return s.w + 'x' + s.h; }
+    function sameRatio(a, b) { return Math.abs(a.w / a.h - b.w / b.h) < 0.002; }
+    function recPx(cm) { return Math.round(cm / 2.54 * 150); }
+    function showError(msg) {
+      errEl.hidden = !msg;
+      errEl.textContent = msg || '';
+      root.classList.toggle('is-error', !!msg);
+    }
+    function showNote(msg) {
+      noteEl.hidden = !msg;
+      noteEl.textContent = msg || '';
+    }
+    function setInputFile(target, file) {
+      if (!target) return;
+      try {
+        var dt = new DataTransfer();
+        if (file) dt.items.add(file);
+        target.files = dt.files;
+      } catch (err) { if (!file) target.value = ''; }
+    }
+    function revoke(u) { if (u) { try { URL.revokeObjectURL(u); } catch (e) {} } }
+
+    function updateHint() {
+      var s = selectedSize();
+      pad.style.setProperty('--sp-pad-ratio', String(s.w / s.h));
+      var shape = s.w >= s.h ? 'horizontal' : 'casi cuadrada';
+      hint.innerHTML = 'Talla seleccionada: <strong>' + s.w + ' × ' + s.h + ' cm</strong> (' + shape + '). Resolución recomendada: <strong>' + recPx(s.w) + ' × ' + recPx(s.h) + ' px</strong> (150 DPI) o más.';
+      syncCropToSize(s);
+    }
+
+    function syncCropToSize(s) {
+      if (!state.cropped || !state.cropKey || state.cropKey === keyOf(s)) return;
+      var prev = state.cropInfo;
+      if (prev && sameRatio(prev, s) && window.SpDesignCropper) {
+        window.SpDesignCropper.render({ img: state.img, view: state.view, widthCm: s.w, heightCm: s.h, maxBytes: maxBytes }, function(res) {
+          if (res) applyCrop(res, s); else invalidateCrop(s);
+        });
+        return;
+      }
+      invalidateCrop(s);
+    }
+    function invalidateCrop(s) {
+      state.cropped = null;
+      setInputFile(input, null);
+      preview.classList.add('is-stale');
+      nameEl.textContent = 'Has cambiado de talla (' + s.w + ' × ' + s.h + ' cm). Ajusta el recorte para que encaje.';
+      showNote('');
+    }
+
+    function validateFile(file) {
+      if (!file) return 'Sube tu diseño antes de continuar.';
+      var ext = (file.name.split('.').pop() || '').toLowerCase();
+      var typeOk = allowed.indexOf(file.type) !== -1 || allowedExt.indexOf(ext) !== -1;
+      if (!typeOk) return 'Formato no válido. Sube un archivo PNG, JPG o WEBP.';
+      if (file.size > maxSourceBytes) return 'La imagen es demasiado grande (máximo 80 MB). Reduce su tamaño e inténtalo de nuevo.';
+      if (file.size < 1024) return 'El archivo parece demasiado pequeño. Sube la imagen en buena calidad.';
+      return '';
+    }
+
+    function commitPending(p) {
+      revoke(state.srcUrl);
+      state.srcUrl = p.url;
+      state.original = p.file;
+      state.img = p.img;
+      state.view = null;
+    }
+    function openCropper(pending) {
+      var src = pending ? { img: pending.img, view: null } : { img: state.img, view: state.view };
+      if (!src.img || !window.SpDesignCropper) return;
+      var s = selectedSize();
+      window.SpDesignCropper.open({
+        img: src.img, widthCm: s.w, heightCm: s.h, view: src.view, maxBytes: maxBytes,
+        onConfirm: function(res) { if (pending) commitPending(pending); applyCrop(res, s); },
+        onCancel: function() { if (pending) revoke(pending.url); }
+      });
+    }
+
+    function applyCrop(res, s) {
+      state.cropped = res.file;
+      state.view = res.view;
+      state.cropKey = keyOf(s);
+      state.cropInfo = { w: s.w, h: s.h };
+      setInputFile(input, res.file);
+      if (origInput) {
+        if (state.original && state.original.size <= maxBytes) setInputFile(origInput, state.original);
+        else setInputFile(origInput, null);
+      }
+      revoke(state.cropUrl);
+      state.cropUrl = URL.createObjectURL(res.file);
+      img.src = state.cropUrl;
+      pad.style.setProperty('--sp-pad-ratio', String(s.w / s.h));
+      nameEl.textContent = 'Recorte ' + s.w + ' × ' + s.h + ' cm · ' + res.width + ' × ' + res.height + ' px · ' + res.dpi + ' DPI · ' + (res.file.size / (1024 * 1024)).toFixed(1) + ' MB';
+      preview.classList.remove('is-stale');
+      preview.hidden = false;
+      drop.hidden = true;
+      showError('');
+      var notes = [];
+      if (res.dpi < 150) notes.push('Ojo: tu imagen tiene poca resolución para esta talla (' + res.dpi + ' DPI). Se imprimirá, pero puede verse pixelada. Lo ideal son 150 DPI o más.');
+      if (origInput && state.original && state.original.size > maxBytes) notes.push('Tu imagen original pesa más de ' + maxMb + ' MB, así que solo se adjuntará el recorte.');
+      showNote(notes.join(' '));
+    }
+
+    function handlePick(file) {
+      var msg = validateFile(file);
+      if (msg) { showError(msg); return; }
+      showError('');
+      var url = URL.createObjectURL(file);
+      var im = new Image();
+      im.onload = function() { openCropper({ file: file, img: im, url: url }); };
+      im.onerror = function() {
+        revoke(url);
+        showError('No hemos podido leer esa imagen. Prueba con otro archivo PNG, JPG o WEBP.');
+      };
+      im.src = url;
+    }
+
+    picker.addEventListener('change', function() {
+      var f = picker.files && picker.files[0];
+      picker.value = '';
+      if (f) handlePick(f);
+    });
+    ['dragenter', 'dragover'].forEach(function(ev) {
+      drop.addEventListener(ev, function(e) { e.preventDefault(); e.stopPropagation(); drop.classList.add('is-dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function(ev) {
+      drop.addEventListener(ev, function(e) { e.preventDefault(); e.stopPropagation(); drop.classList.remove('is-dragover'); });
+    });
+    drop.addEventListener('drop', function(e) {
+      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handlePick(file);
+    });
+    changeBtn.addEventListener('click', function() { picker.click(); });
+    recropBtn.addEventListener('click', function() { openCropper(); });
+    document.addEventListener('change', function(e) {
+      if (e.target && e.target.matches('.product-form__input input, [name="id"]')) updateHint();
+    });
+    document.getElementById('pf').addEventListener('submit', function(e) { e.preventDefault(); });
+    document.getElementById('use-sample').addEventListener('click', function() {
+      fetch('assets/sample.jpg').then(function(r) { return r.blob(); }).then(function(blob) {
+        var file = new File([blob], 'sample.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+        handlePick(file);
+      }).catch(function() {
+        showError('No se ha podido cargar la imagen de ejemplo. Ábrela desde un servidor local (python3 -m http.server) o sube un archivo.');
+      });
+    });
+    updateHint();
+  })();
+  </script>
+</body>
+</html>
