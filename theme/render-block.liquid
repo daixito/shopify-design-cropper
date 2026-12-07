@@ -1,0 +1,7 @@
+{% comment %}
+  Add this branch where the product section renders its blocks
+  (in Dawn and Ride, inside sections/main-product.liquid).
+  The form id variable must be the same one the add-to-cart form uses.
+{% endcomment %}
+{%- when 'sp_design_upload' -%}
+  {% render 'sp-design-upload', product: product, product_form_id: product_form_id, block: block, section: section %}

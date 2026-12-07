@@ -1,0 +1,45 @@
+{
+  "type": "sp_design_upload",
+  "name": "Design upload",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Sube el diseño de tu alfombrilla (el diseño tiene que ser rectangular y en alta calidad):"
+    },
+    {
+      "type": "textarea",
+      "id": "tip",
+      "label": "Tip below the upload field",
+      "default": "Sube tu diseño en la proporción de la talla que elijas y en buena calidad. Nosotros no realizamos tus diseños: el archivo que subas es el que se imprime. Puedes diseñarlo en plataformas como Canva."
+    },
+    {
+      "type": "text",
+      "id": "property_name",
+      "label": "Line item property for the cropped file",
+      "default": "Diseño"
+    },
+    {
+      "type": "text",
+      "id": "original_property_name",
+      "label": "Line item property for the original file",
+      "default": "Imagen original"
+    },
+    {
+      "type": "checkbox",
+      "id": "keep_original",
+      "label": "Also attach the original image when it is under the size limit",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "max_mb",
+      "label": "Maximum size of the cropped file (MB)",
+      "min": 5,
+      "max": 20,
+      "step": 1,
+      "default": 20
+    }
+  ]
+}
