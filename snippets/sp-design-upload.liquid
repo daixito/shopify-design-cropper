@@ -1,0 +1,283 @@
+{%- liquid
+  assign prop_name = block.settings.property_name | default: 'Diseño' | strip
+  if prop_name == blank
+    assign prop_name = 'Diseño'
+  endif
+  assign orig_name = block.settings.original_property_name | default: 'Imagen original' | strip
+  if orig_name == blank
+    assign orig_name = 'Imagen original'
+  endif
+  assign keep_original = block.settings.keep_original
+  if keep_original == nil
+    assign keep_original = true
+  endif
+  assign max_mb = block.settings.max_mb | default: 20
+  assign heading = block.settings.heading
+  assign tip = block.settings.tip
+  assign input_id = 'sp-upload-' | append: section.id | append: '-' | append: block.id
+-%}
+{%- capture sp_variant_ids -%}[{{ product.variants | map: 'id' | join: ',' }}]{%- endcapture -%}
+{%- capture sp_variant_titles -%}[{%- for v in product.variants -%}{{ v.title | json }}{% unless forloop.last %},{% endunless %}{%- endfor -%}]{%- endcapture -%}
+{{ 'sp-design-cropper.css' | asset_url | stylesheet_tag }}
+<div class="sp-upload" {{ block.shopify_attributes }} data-sp-upload data-form-id="{{ product_form_id }}" data-max-mb="{{ max_mb }}" data-keep-original="{{ keep_original }}" data-variant-ids="{{ sp_variant_ids | escape }}" data-variant-titles="{{ sp_variant_titles | escape }}">
+  {%- if heading != blank -%}<p class="sp-upload__title">{{ heading | escape }}</p>{%- endif -%}
+  <p class="sp-upload__hint" data-sp-upload-hint></p>
+  <label class="sp-upload__drop" for="{{ input_id }}" data-sp-upload-drop>
+    <input id="{{ input_id }}" class="sp-upload__input visually-hidden" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" data-sp-upload-picker>
+    <span class="sp-upload__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4m0 0 4 4m-4-4L8 8"></path><path d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"></path></svg></span>
+    <span class="sp-upload__drop-text"><span data-sp-upload-cta>Arrastra tu imagen aquí o <em>elige un archivo</em></span></span>
+    <span class="sp-upload__formats">PNG, JPG o WEBP · después la recortas a la medida de tu alfombrilla</span>
+  </label>
+  {%- comment -%} Inputs de archivo reales que viajan en el formulario: el recorte y (opcional) la imagen original. {%- endcomment -%}
+  <input class="visually-hidden" type="file" name="properties[{{ prop_name | escape }}]" form="{{ product_form_id }}" tabindex="-1" aria-hidden="true" data-sp-upload-input>
+  {%- if keep_original -%}
+    <input class="visually-hidden" type="file" name="properties[{{ orig_name | escape }}]" form="{{ product_form_id }}" tabindex="-1" aria-hidden="true" data-sp-upload-original>
+  {%- endif -%}
+  <div class="sp-upload__preview" data-sp-upload-preview hidden>
+    <div class="sp-upload__pad" data-sp-upload-pad><img alt="Vista previa del recorte en la alfombrilla" data-sp-upload-img></div>
+    <p class="sp-upload__file" data-sp-upload-filename></p>
+    <div class="sp-upload__actions">
+      <button type="button" class="sp-upload__recrop" data-sp-upload-recrop>Ajustar recorte</button>
+      <button type="button" class="sp-upload__change" data-sp-upload-change>Cambiar imagen</button>
+    </div>
+  </div>
+  <p class="sp-upload__note" data-sp-upload-note role="status" hidden></p>
+  <p class="sp-upload__error" data-sp-upload-error role="alert" hidden></p>
+  {%- if tip != blank -%}<p class="sp-upload__tip">{{ tip | escape }}</p>{%- endif -%}
+</div>
+<script src="{{ 'sp-design-cropper.js' | asset_url }}" defer="defer"></script>
+<script>
+(function() {
+  var root = document.querySelector('[data-sp-upload][data-form-id="{{ product_form_id }}"]');
+  if (!root || root.dataset.spBound) return;
+  root.dataset.spBound = '1';
+  var picker = root.querySelector('[data-sp-upload-picker]');
+  var input = root.querySelector('[data-sp-upload-input]');
+  var origInput = root.querySelector('[data-sp-upload-original]');
+  var drop = root.querySelector('[data-sp-upload-drop]');
+  var preview = root.querySelector('[data-sp-upload-preview]');
+  var pad = root.querySelector('[data-sp-upload-pad]');
+  var img = root.querySelector('[data-sp-upload-img]');
+  var hint = root.querySelector('[data-sp-upload-hint]');
+  var errEl = root.querySelector('[data-sp-upload-error]');
+  var noteEl = root.querySelector('[data-sp-upload-note]');
+  var nameEl = root.querySelector('[data-sp-upload-filename]');
+  var changeBtn = root.querySelector('[data-sp-upload-change]');
+  var recropBtn = root.querySelector('[data-sp-upload-recrop]');
+  var maxMb = parseFloat(root.getAttribute('data-max-mb')) || 20;
+  var maxBytes = maxMb * 1024 * 1024;
+  var maxSourceBytes = 80 * 1024 * 1024; /* la imagen que se recorta puede ser grande; el recorte sí respeta el límite de Shopify */
+  var allowed = ['image/png', 'image/jpeg', 'image/webp'];
+  var allowedExt = ['png', 'jpg', 'jpeg', 'webp'];
+  var formId = root.getAttribute('data-form-id');
+  var variantTitles = {};
+  try { var vIds = JSON.parse(root.getAttribute('data-variant-ids') || '[]'); var vTitles = JSON.parse(root.getAttribute('data-variant-titles') || '[]'); vIds.forEach(function(id, i) { variantTitles[String(id)] = vTitles[i]; }); } catch (e) {}
+  var state = { original: null, img: null, srcUrl: null, view: null, cropped: null, cropUrl: null, cropKey: null, cropInfo: null };
+
+  function sizeFromLabel(label) {
+    if (!label) return null;
+    var m = String(label).match(/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)/i);
+    if (!m) return null;
+    return { w: parseFloat(m[1].replace(',', '.')), h: parseFloat(m[2].replace(',', '.')) };
+  }
+  function selectedSize() {
+    var labels = [];
+    var form = document.getElementById(formId);
+    var idInput = form && form.querySelector('[name="id"]');
+    if (idInput && variantTitles[idInput.value]) labels.push(variantTitles[idInput.value]);
+    document.querySelectorAll('.product-form__input input[type="radio"]:checked').forEach(function(el) {
+      var lab = document.querySelector('label[for="' + el.id + '"]');
+      labels.push(el.value || (lab ? lab.textContent : ''));
+    });
+    var size = null;
+    labels.forEach(function(t) { var s = sizeFromLabel(t); if (s) size = s; });
+    return size || { w: 90, h: 40 };
+  }
+  function keyOf(s) { return s.w + 'x' + s.h; }
+  function sameRatio(a, b) { return Math.abs(a.w / a.h - b.w / b.h) < 0.002; }
+  function recPx(cm) { return Math.round(cm / 2.54 * 150); }
+  function showError(msg) {
+    errEl.hidden = !msg;
+    errEl.textContent = msg || '';
+    root.classList.toggle('is-error', !!msg);
+  }
+  function showNote(msg) {
+    noteEl.hidden = !msg;
+    noteEl.textContent = msg || '';
+  }
+  function setInputFile(target, file) {
+    if (!target) return;
+    try {
+      var dt = new DataTransfer();
+      if (file) dt.items.add(file);
+      target.files = dt.files;
+    } catch (err) { if (!file) target.value = ''; }
+  }
+  function revoke(u) { if (u) { try { URL.revokeObjectURL(u); } catch (e) {} } }
+
+  function updateHint() {
+    var s = selectedSize();
+    pad.style.setProperty('--sp-pad-ratio', String(s.w / s.h));
+    var shape = s.w >= s.h ? 'horizontal' : 'casi cuadrada';
+    hint.innerHTML = 'Talla seleccionada: <strong>' + s.w + ' × ' + s.h + ' cm</strong> (' + shape + '). Resolución recomendada: <strong>' + recPx(s.w) + ' × ' + recPx(s.h) + ' px</strong> (150 DPI) o más.';
+    syncCropToSize(s);
+  }
+
+  /* Si cambia la talla: mismo formato = se rehace el recorte solo; otro formato = hay que reajustarlo */
+  function syncCropToSize(s) {
+    if (!state.cropped || !state.cropKey || state.cropKey === keyOf(s)) return;
+    var prev = state.cropInfo;
+    if (prev && sameRatio(prev, s) && window.SpDesignCropper) {
+      window.SpDesignCropper.render({ img: state.img, view: state.view, widthCm: s.w, heightCm: s.h, maxBytes: maxBytes }, function(res) {
+        if (res) applyCrop(res, s); else invalidateCrop(s);
+      });
+      return;
+    }
+    invalidateCrop(s);
+  }
+  function invalidateCrop(s) {
+    state.cropped = null;
+    setInputFile(input, null);
+    preview.classList.add('is-stale');
+    nameEl.textContent = 'Has cambiado de talla (' + s.w + ' × ' + s.h + ' cm). Ajusta el recorte para que encaje.';
+    showNote('');
+  }
+
+  function validateFile(file) {
+    if (!file) return 'Sube tu diseño antes de añadir el producto al carrito.';
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    var typeOk = allowed.indexOf(file.type) !== -1 || allowedExt.indexOf(ext) !== -1;
+    if (!typeOk) return 'Formato no válido. Sube un archivo PNG, JPG o WEBP.';
+    if (file.size > maxSourceBytes) return 'La imagen es demasiado grande (máximo 80 MB). Reduce su tamaño e inténtalo de nuevo.';
+    if (file.size < 1024) return 'El archivo parece demasiado pequeño. Sube la imagen en buena calidad.';
+    return '';
+  }
+
+  function commitPending(p) {
+    revoke(state.srcUrl);
+    state.srcUrl = p.url;
+    state.original = p.file;
+    state.img = p.img;
+    state.view = null;
+  }
+  /* pending = imagen recién elegida (aún no confirmada); sin pending se reajusta el recorte actual */
+  function openCropper(pending) {
+    var src = pending ? { img: pending.img, view: null } : { img: state.img, view: state.view };
+    if (!src.img || !window.SpDesignCropper) return;
+    var s = selectedSize();
+    window.SpDesignCropper.open({
+      img: src.img, widthCm: s.w, heightCm: s.h, view: src.view, maxBytes: maxBytes,
+      onConfirm: function(res) { if (pending) commitPending(pending); applyCrop(res, s); },
+      onCancel: function() { if (pending) revoke(pending.url); }
+    });
+  }
+
+  function applyCrop(res, s) {
+    state.cropped = res.file;
+    state.view = res.view;
+    state.cropKey = keyOf(s);
+    state.cropInfo = { w: s.w, h: s.h };
+    setInputFile(input, res.file);
+    if (origInput) {
+      if (state.original && state.original.size <= maxBytes) setInputFile(origInput, state.original);
+      else setInputFile(origInput, null);
+    }
+    revoke(state.cropUrl);
+    state.cropUrl = URL.createObjectURL(res.file);
+    img.src = state.cropUrl;
+    pad.style.setProperty('--sp-pad-ratio', String(s.w / s.h));
+    nameEl.textContent = 'Recorte ' + s.w + ' × ' + s.h + ' cm · ' + res.width + ' × ' + res.height + ' px · ' + res.dpi + ' DPI · ' + (res.file.size / (1024 * 1024)).toFixed(1) + ' MB';
+    preview.classList.remove('is-stale');
+    preview.hidden = false;
+    drop.hidden = true;
+    showError('');
+    var notes = [];
+    if (res.dpi < 150) notes.push('Ojo: tu imagen tiene poca resolución para esta talla (' + res.dpi + ' DPI). Se imprimirá, pero puede verse pixelada. Lo ideal son 150 DPI o más.');
+    if (origInput && state.original && state.original.size > maxBytes) notes.push('Tu imagen original pesa más de ' + maxMb + ' MB, así que solo se adjuntará el recorte.');
+    showNote(notes.join(' '));
+  }
+
+  function handlePick(file) {
+    var msg = validateFile(file);
+    if (msg) { showError(msg); return; }
+    showError('');
+    var url = URL.createObjectURL(file);
+    var im = new Image();
+    im.onload = function() { openCropper({ file: file, img: im, url: url }); };
+    im.onerror = function() {
+      revoke(url);
+      showError('No hemos podido leer esa imagen. Prueba con otro archivo PNG, JPG o WEBP.');
+    };
+    im.src = url;
+  }
+
+  picker.addEventListener('change', function() {
+    var f = picker.files && picker.files[0];
+    picker.value = '';
+    if (f) handlePick(f);
+  });
+  ['dragenter', 'dragover'].forEach(function(ev) {
+    drop.addEventListener(ev, function(e) { e.preventDefault(); e.stopPropagation(); drop.classList.add('is-dragover'); });
+  });
+  ['dragleave', 'drop'].forEach(function(ev) {
+    drop.addEventListener(ev, function(e) { e.preventDefault(); e.stopPropagation(); drop.classList.remove('is-dragover'); });
+  });
+  drop.addEventListener('drop', function(e) {
+    var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) handlePick(file);
+  });
+  changeBtn.addEventListener('click', function() { picker.click(); });
+  recropBtn.addEventListener('click', function() { openCropper(); });
+
+  document.addEventListener('change', function(e) {
+    if (e.target && e.target.matches('.product-form__input input, variant-selects input, [name="id"]')) updateHint();
+  });
+  if (window.subscribe && window.PUB_SUB_EVENTS) {
+    try { if (PUB_SUB_EVENTS.optionValueSelectionChange) subscribe(PUB_SUB_EVENTS.optionValueSelectionChange, updateHint); } catch (e) {}
+    try { if (PUB_SUB_EVENTS.variantChange) subscribe(PUB_SUB_EVENTS.variantChange, updateHint); } catch (e) {}
+  }
+
+  /* Antes de añadir al carrito hace falta un recorte confirmado para la talla elegida */
+  function isValid() {
+    var s = selectedSize();
+    if (state.cropped && state.cropKey !== keyOf(s)) syncCropToSize(s);
+    if (!state.original || !state.img) {
+      showError('Sube tu diseño antes de añadir el producto al carrito.');
+      root.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return false;
+    }
+    if (!state.cropped || !input.files || !input.files[0] || state.cropKey !== keyOf(s)) {
+      showError('Ajusta el recorte de tu diseño a la talla elegida antes de añadir al carrito.');
+      openCropper();
+      return false;
+    }
+    showError('');
+    return true;
+  }
+  var form = document.getElementById(formId);
+  if (form) {
+    form.addEventListener('submit', function(e) {
+      if (!isValid()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  }
+  document.addEventListener('click', function(e) {
+    var pay = e.target && e.target.closest && e.target.closest('[data-shopify="payment-button"], shopify-accelerated-checkout, .shopify-payment-button, .shopify-payment-button__button, .shopify-payment-button__more-options');
+    if (pay && !isValid()) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  /* Guarda: el boton de pago rapido no sube archivos (solo envia el nombre). Si aun asi llega al carrito sin URL, se quita la linea. */
+  var propName = input.name.replace(/^properties\[/, '').replace(/\]$/, '');
+  var thisProductId = {{ product.id | json }};
+  function guardCartLine(data) {
+    if (!data || !data.key || data.product_id !== thisProductId) return;
+    var v = data.properties && data.properties[propName];
+    if (typeof v === 'string' && /^https?:\/\//i.test(v)) return;
+    fetch('/cart/change.js', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ id: data.key, quantity: 0 }) })
+      .then(function() { showError('No se ha podido subir tu diseño. Vuelve a elegir el archivo y pulsa Añadir al carrito.'); root.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(function() { window.location.reload(); }, 4000); });
+  }
+  if (window.subscribe && window.PUB_SUB_EVENTS && PUB_SUB_EVENTS.cartUpdate) {
+    try { subscribe(PUB_SUB_EVENTS.cartUpdate, function(state2) { if (state2 && state2.source === 'product-form') guardCartLine(state2.cartData); }); } catch (e) {}
+  }
+  updateHint();
+})();
+</script>
+<style>.product-form .shopify-payment-button, product-form .shopify-payment-button { display: none !important; }</style>
