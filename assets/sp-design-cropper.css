@@ -1,0 +1,79 @@
+/* SpookPads - recortador de diseño (usa los tokens --sp-* del tema) */
+html.sp-crop-open { overflow: hidden; }
+.sp-crop { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 5, 7, 0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.sp-crop[hidden] { display: none; }
+.sp-crop__panel { width: min(920px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--sp-color-surface, #16161a); color: var(--sp-color-text, #f5f5f0); border: 1px solid rgba(245, 245, 240, 0.12); border-radius: var(--sp-radius, 18px); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6); }
+.sp-crop__title { margin: 0; font-family: var(--font-heading-family, 'Syne', system-ui, sans-serif); font-weight: 800; font-size: 1.35rem; letter-spacing: -0.03em; }
+.sp-crop__sub { margin: 4px 0 0; font-size: 0.88rem; line-height: 1.5; color: var(--sp-color-muted, #9a9a94); }
+.sp-crop__stage { position: relative; width: 100%; height: min(56vh, 480px); border-radius: 14px; overflow: hidden; background: #0a0a0c; }
+.sp-crop__canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; }
+.sp-crop__canvas.is-grabbing { cursor: grabbing; }
+.sp-crop__canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--sp-color-lime, #e3fc02); }
+.sp-crop__hint { margin: 0; font-size: 0.8rem; color: var(--sp-color-muted, #9a9a94); }
+.sp-crop__controls { display: flex; align-items: center; gap: 10px; }
+.sp-crop__icon-btn { flex: none; width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(245, 245, 240, 0.25); background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.sp-crop__icon-btn:hover, .sp-crop__icon-btn:focus-visible { border-color: var(--sp-color-lime, #e3fc02); color: var(--sp-color-lime, #e3fc02); outline: none; }
+.sp-crop__range { flex: 1; min-width: 0; accent-color: #e3fc02; height: 40px; }
+.sp-crop__reset { flex: none; padding: 0 14px; height: 40px; border-radius: 999px; border: 1px solid rgba(245, 245, 240, 0.25); background: transparent; color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.sp-crop__reset:hover, .sp-crop__reset:focus-visible { border-color: var(--sp-color-lime, #e3fc02); outline: none; }
+.sp-crop__quality { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; }
+.sp-crop__quality-dot { width: 10px; height: 10px; border-radius: 50%; background: #e3fc02; flex: none; }
+.sp-crop__quality[data-level="warn"] .sp-crop__quality-dot { background: #ffb020; }
+.sp-crop__quality[data-level="bad"] .sp-crop__quality-dot { background: #ff4d4d; }
+.sp-crop__quality[data-level="warn"] { color: #ffb020; }
+.sp-crop__quality[data-level="bad"] { color: #ff6b6b; }
+.sp-crop__warn { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; line-height: 1.45; background: rgba(255, 176, 32, 0.1); border: 1px solid rgba(255, 176, 32, 0.4); }
+.sp-crop__actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.sp-crop__btn { min-height: 48px; padding: 0 24px; border-radius: var(--sp-radius-pill, 999px); font: inherit; font-weight: 700; cursor: pointer; border: 1px solid transparent; }
+.sp-crop__btn--primary { background: var(--sp-color-lime, #e3fc02); color: var(--sp-color-ink, #0a0a0c); }
+.sp-crop__btn--primary:disabled { opacity: 0.6; cursor: progress; }
+.sp-crop__btn--ghost { background: transparent; color: inherit; border-color: rgba(245, 245, 240, 0.3); }
+.sp-crop__btn:focus-visible { outline: 2px solid var(--sp-color-lime, #e3fc02); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .sp-crop { padding: 0; align-items: stretch; }
+  .sp-crop__panel { border-radius: 0; border: 0; padding: 16px; }
+  .sp-crop__stage { height: min(50vh, 420px); }
+  .sp-crop__actions { position: sticky; bottom: 0; background: var(--sp-color-surface, #16161a); padding-top: 8px; }
+  .sp-crop__btn { flex: 1; }
+}
+/* bloque de subida: elementos nuevos */
+.sp-upload__note { margin: 0.5rem 0 0; padding: 8px 10px; border-radius: 10px; font-size: 0.8rem; line-height: 1.45; background: rgba(255, 176, 32, 0.1); border: 1px solid rgba(255, 176, 32, 0.4); }
+.sp-upload__note[hidden] { display: none; }
+.sp-upload__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 0.5rem; }
+.sp-upload__preview.is-stale .sp-upload__pad { opacity: 0.35; filter: grayscale(1); }
+.sp-upload__preview.is-stale .sp-upload__file { color: #ffb020; font-weight: 600; }
+.sp-upload__recrop { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--sp-color-lime, #e3fc02); background: transparent; color: var(--sp-color-lime, #e3fc02); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.sp-upload__preview.is-stale .sp-upload__recrop { background: var(--sp-color-lime, #e3fc02); color: var(--sp-color-ink, #0a0a0c); }
+.sp-upload__drop[hidden], .sp-upload__preview[hidden] { display: none !important; }
+
+/* Upload field. On the SpookPads theme these rules also live in the main stylesheet;
+   they are included here so the snippet works on its own. */
+.visually-hidden {
+  position: absolute !important;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip: rect(0 0 0 0);
+  word-wrap: normal !important;
+}
+.sp-upload { margin: 1rem 0 1.35rem; }
+.sp-upload__title { font-family: var(--font-heading-family, 'Syne', system-ui, sans-serif); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em; margin: 0 0 0.4rem; color: var(--sp-color-text, #f5f5f0); }
+.sp-upload__hint { margin: 0 0 0.75rem; font-size: 0.82rem; line-height: 1.45; opacity: 0.8; }
+.sp-upload__drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.45rem; min-height: 140px; padding: 1.25rem 1rem; border: 1px dashed rgba(227, 252, 2, 0.35); border-radius: 12px; background: rgba(227, 252, 2, 0.04); cursor: pointer; text-align: center; transition: border-color 0.15s ease, background 0.15s ease; }
+.sp-upload__drop:hover, .sp-upload__drop:focus-within, .sp-upload__drop.is-dragover { border-color: #e3fc02; background: rgba(227, 252, 2, 0.1); }
+.sp-upload__icon { color: #e3fc02; display: block; }
+.sp-upload__drop-text { font-size: 0.9rem; }
+.sp-upload__drop-text em { font-style: normal; color: #e3fc02; text-decoration: underline; text-underline-offset: 2px; }
+.sp-upload__formats { font-size: 0.75rem; opacity: 0.65; }
+.sp-upload__preview { margin-top: 0.15rem; }
+.sp-upload__pad { width: 100%; max-width: 420px; aspect-ratio: var(--sp-pad-ratio, 2.25); margin: 0 auto; background: linear-gradient(180deg, rgba(255,255,255,0.04), transparent 40%), #111114; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+.sp-upload__pad img { width: 100%; height: 100%; object-fit: contain; display: block; background: #0a0a0c; }
+.sp-upload__file { margin: 0.55rem 0 0.35rem; font-size: 0.8rem; text-align: center; opacity: 0.8; word-break: break-all; }
+.sp-upload__change { display: block; margin: 0 auto; background: none; border: 0; color: #e3fc02; cursor: pointer; font: inherit; font-size: 0.82rem; text-decoration: underline; text-underline-offset: 2px; }
+.sp-upload__error { margin: 0.6rem 0 0; font-size: 0.82rem; line-height: 1.4; color: #ffb4b4; }
+.sp-upload.is-error .sp-upload__drop { border-color: #ffb4b4; }
+.sp-upload__tip { margin: 0.85rem 0 0; font-size: 0.8rem; line-height: 1.5; opacity: 0.75; }
+
